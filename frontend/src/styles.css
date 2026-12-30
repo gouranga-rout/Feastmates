@@ -104,3 +104,189 @@
   text-decoration: none;
   color: #ff526f;
 }
+
+
+/* Feast Announcement Popup */
+.announcement-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(8, 4, 20, 0.85);
+  backdrop-filter: blur(7px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.announcement-modal {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 32px 25px;
+  text-align: center;
+  background: linear-gradient(145deg, #32164f, #1b1030);
+  border: 1px solid #a66be0;
+  border-radius: 22px;
+  box-shadow: 0 20px 65px #0009;
+  animation: announcementAppear 0.3s ease;
+}
+
+.announcement-close {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #67458b;
+  border-radius: 50%;
+  background: #241438;
+  color: white;
+}
+
+.announcement-icon {
+  width: 70px;
+  height: 70px;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #ffe34d, #f0a900);
+  color: #29143d;
+}
+
+.announcement-modal h2 {
+  margin: 0 0 14px;
+  color: var(--gold);
+  font: 800 27px Outfit;
+}
+
+.announcement-modal p {
+  margin: 0;
+  color: #e0d4ed;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.announcement-button {
+  width: 100%;
+  margin-top: 25px;
+  padding: 13px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #ffc900, #ffe45b);
+  color: #241039;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.announcement-button:hover {
+  filter: brightness(1.08);
+}
+
+@keyframes announcementAppear {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .announcement-modal {
+    padding: 30px 20px 22px;
+    border-radius: 19px;
+  }
+
+  .announcement-modal h2 {
+    font-size: 23px;
+  }
+
+  .announcement-modal p {
+    font-size: 14px;
+  }
+}
+
+
+/* Feast Settings Panel */
+.feast-settings-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.feast-settings-panel .form-fields {
+  grid-template-columns: 1fr 1fr;
+}
+
+.feast-settings-panel label {
+  display: grid;
+  gap: 8px;
+  color: #e4d8f2;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.feast-settings-panel input:not([type="checkbox"]),
+.feast-settings-panel textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #67478a;
+  border-radius: 10px;
+  background: #120b20;
+  color: #fff;
+  font: inherit;
+  outline: none;
+}
+
+.feast-settings-panel input:focus,
+.feast-settings-panel textarea:focus {
+  border-color: var(--gold);
+}
+
+.feast-settings-panel textarea {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.6;
+}
+
+.feast-settings-panel .announcement-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  cursor: pointer;
+  color: var(--gold);
+}
+
+.announcement-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.settings-success {
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: #073d2b;
+  border: 1px solid #0bb96a;
+  color: #65ffab;
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .feast-settings-panel {
+    gap: 15px;
+  }
+
+  .feast-settings-panel .form-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .feast-settings-panel .primary-button {
+    width: 100%;
+  }
+}

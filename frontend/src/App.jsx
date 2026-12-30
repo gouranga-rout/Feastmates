@@ -12,18 +12,32 @@ function formatDate(value) {
   if (!value) return "";
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
-function useCountdown() {
+
+
+
+function useCountdown(feastDate) {
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  const diff = Math.max(0, TARGET.getTime() - now);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const target = feastDate
+    ? new Date(`${feastDate}T00:00:00+05:30`).getTime()
+    : 0;
+
+  const diff = Math.max(0, target - now);
+
   return {
     days: Math.floor(diff / 86400000),
     hours: Math.floor((diff % 86400000) / 3600000),
     minutes: Math.floor((diff % 3600000) / 60000),
     seconds: Math.floor((diff % 60000) / 1000),
-    done: diff === 0
+    done: Boolean(target) && diff === 0
   };
 }
+
 async function request(path, options = {}, token = "") {
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -33,20 +47,90 @@ async function request(path, options = {}, token = "") {
   return data;
 }
 
-function Countdown({ compact = false }) {
-  const time = useCountdown();
-  if (compact) return <div className="compact-countdown"><CalendarDays size={17}/><b>30 December 2026</b><span>{time.days}d {time.hours}h {time.minutes}m {time.seconds}s left</span></div>;
-  return <section className="countdown panel">
-    <div className="countdown-label"><CalendarDays size={21}/> Feast Day Countdown</div>
-    <h1>30 December 2026</h1>
-    <div className="timer-grid">
-      {[["Days",time.days],["Hours",time.hours],["Minutes",time.minutes],["Seconds",time.seconds]].map(([label,value]) =>
-        <div className="timer-cell" key={label}><strong>{String(value).padStart(2,"0")}</strong><span>{label}</span></div>
-      )}
-    </div>
-    <p>{time.done ? "It's feast day! 🎉" : "The celebration is getting closer!"}</p>
-  </section>;
+
+
+function Countdown({ feastDate, announcementActive = false, compact = false }) {
+  const time = useCountdown(feastDate);
+
+  const displayDate = feastDate
+    ? new Date(`${feastDate}T00:00:00`).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+      })
+    : "Date not announced";
+
+  if (compact) {
+    return (
+      <div className="compact-countdown">
+        <CalendarDays size={17}/>
+        <b>{displayDate}</b>
+        <span>{time.days}d {time.hours}h {time.minutes}m {time.seconds}s left</span>
+      </div>
+    );
+  }
+
+  return (
+    <section className="countdown panel">
+      <div className="countdown-label">
+        <CalendarDays size={21}/> Feast Day Countdown
+      </div>
+      <h1>{displayDate}</h1>
+      <div className="timer-grid">
+        {[
+          ["Days", time.days],
+          ["Hours", time.hours],
+          ["Minutes", time.minutes],
+          ["Seconds", time.seconds]
+        ].map(([label, value]) => (
+          <div className="timer-cell" key={label}>
+            <strong>{String(value).padStart(2, "0")}</strong>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+      <p>
+
+        {time.done
+  ? announcementActive
+    ? "New feast date will be announced soon!"
+    : "It's feast day! 🎉"
+  : "The celebration is getting closer!"}
+
+      </p>
+    </section>
+  );
 }
+
+
+function AnnouncementModal({ announcement, onClose }) {
+  return (
+    <div className="announcement-overlay">
+      <div className="announcement-modal">
+        <button
+          className="announcement-close"
+          onClick={onClose}
+          aria-label="Close announcement"
+        >
+          <X size={20} />
+        </button>
+
+        <div className="announcement-icon">
+          <PartyPopper size={32} />
+        </div>
+
+        <h2>{announcement.title}</h2>
+
+        <p>{announcement.message}</p>
+
+        <button className="announcement-button" onClick={onClose}>
+          Got it!
+        </button>
+      </div>
+    </div>
+  );
+}
+
 
 function Stats({ summary }) {
   const cards = [
@@ -146,6 +230,122 @@ function AddFriend({ token, onAdded }) {
   </form>;
 }
 
+
+function FeastSettingsPanel({ settings, token, onUpdated }) {
+  const [feastDate, setFeastDate] = useState(settings.feastDate || "");
+  const [isActive, setIsActive] = useState(
+    settings.announcement?.isActive ?? true
+  );
+  const [title, setTitle] = useState(
+    settings.announcement?.title || ""
+  );
+  const [message, setMessage] = useState(
+    settings.announcement?.message || ""
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    setFeastDate(settings.feastDate || "");
+    setIsActive(settings.announcement?.isActive ?? true);
+    setTitle(settings.announcement?.title || "");
+    setMessage(settings.announcement?.message || "");
+  }, [settings]);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const data = await request(
+        "/settings",
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            feastDate,
+            announcement: {
+              isActive,
+              title,
+              message
+            }
+          })
+        },
+        token
+      );
+
+      onUpdated(data.settings);
+      setSuccess("Feast settings updated successfully!");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="panel feast-settings-panel" onSubmit={submit}>
+      <div className="section-title">
+        <Settings />
+        <h2>Feast Settings & Announcement</h2>
+      </div>
+
+      <div className="form-fields">
+        <label>
+          New Feast Date
+          <input
+            type="date"
+            value={feastDate}
+            onChange={e => setFeastDate(e.target.value)}
+            required
+          />
+        </label>
+
+        <label>
+          Announcement Title
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            maxLength="100"
+            required
+          />
+        </label>
+      </div>
+
+      <label className="announcement-toggle">
+        <input
+          type="checkbox"
+          checked={isActive}
+          onChange={e => setIsActive(e.target.checked)}
+        />
+        <span>Enable announcement popup</span>
+      </label>
+
+      <label className="announcement-message-label">
+        Announcement Message
+        <textarea
+          value={message}
+          onChange={e => setMessage(e.target.value)}
+          rows="5"
+          maxLength="1000"
+          required
+        />
+      </label>
+
+      {error && <div className="error-message">{error}</div>}
+      {success && <div className="settings-success">{success}</div>}
+
+      <button className="primary-button" disabled={busy}>
+        {busy ? "Saving..." : "Save & Publish Changes"}
+      </button>
+    </form>
+  );
+}
 
 
 function EditFriendModal({ friend, token, onClose, onUpdated }) {
@@ -251,6 +451,14 @@ function MarkPaidModal({ friend, onClose, onConfirm }) {
 
 export default function App() {
   const [friends,setFriends] = useState([]);
+  const [feastSettings, setFeastSettings] = useState({
+  feastDate: "2026-12-30",
+  announcement: {
+    isActive: true,
+    title: "A Little Change of Plans!",
+    message: "We've decided to reschedule our feast. Stay connected for the new date!"
+  }
+});
   const [editingFriend, setEditingFriend] = useState(null);
   const [summary,setSummary] = useState({totalFriends:0,paid:0,pending:0,collected:0,remaining:0,progress:0});
   const [token,setToken] = useState(localStorage.getItem("feast_admin_token") || "");
@@ -261,14 +469,29 @@ export default function App() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [menuOpen,setMenuOpen] = useState(false);
-
+  const [announcementOpen, setAnnouncementOpen] = useState(false);
 
   async function load() {
     try { const data=await request("/friends");setFriends(data.friends);setSummary(data.summary);setError(""); }
     catch(err){setError(err.message);}
     finally{setLoading(false);}
   }
-  useEffect(()=>{load();},[]);
+
+
+async function loadSettings() {
+  try {
+    const data = await request("/settings");
+    setFeastSettings(data);
+    setAnnouncementOpen(Boolean(data.announcement?.isActive));
+  } catch (err) {
+    console.error("Settings load failed:", err.message);
+  }
+}
+
+  useEffect(() => {
+  load();
+  loadSettings();
+}, []);
   useEffect(()=>{if(token){localStorage.setItem("feast_admin_token",token);setAdmin(true);}else{localStorage.removeItem("feast_admin_token");setAdmin(false);}},[token]);
 
   async function markPaid(friend,date) {
@@ -300,15 +523,34 @@ export default function App() {
     {menuOpen && <div className="mobile-menu"><button onClick={()=>{setView("home");setMenuOpen(false);}}>Home</button><button onClick={()=>{setView("friends");setMenuOpen(false);}}>Friends</button><button onClick={()=>{setView("stats");setMenuOpen(false);}}>Stats</button><button onClick={()=>{setView("admin");setMenuOpen(false);}}>Admin</button></div>}
 
     <main className="main-content">
+      {view !== "admin" &&
+  announcementOpen &&
+  feastSettings.announcement?.isActive && (
+    <AnnouncementModal
+      announcement={feastSettings.announcement}
+      onClose={() => setAnnouncementOpen(false)}
+    />
+  )}
       {view==="admin" && admin ? <>
         <div className="admin-heading"><div><span className="eyebrow">FEAST CONTROL CENTER</span><h1><Crown/> Admin Dashboard</h1></div><button className="logout-button" onClick={()=>setToken("")}><LogOut size={16}/> Logout</button></div>
         <AddFriend token={token} onAdded={load}/>
+        <FeastSettingsPanel
+  settings={feastSettings}
+  token={token}
+  onUpdated={(updatedSettings) => {
+    setFeastSettings(updatedSettings);
+    setAnnouncementOpen(updatedSettings.announcement?.isActive);
+  }}
+/>
         <section className="panel admin-summary"><div className="section-title"><ChartNoAxesColumn/><h2>Admin Summary</h2></div><Stats summary={summary}/></section>
         <section className="panel"><div className="section-title"><Users/><h2>Manage Friends & Payments</h2></div>
           {loading?(<p className="muted">Loading friends…</p>):sortedFriends.map(f=>(<FriendCard key={f._id} friend={f} admin onMarkPaid={setSelected} onUndo={undo} onDelete={remove} onEdit={setEditingFriend} busy={busyId === f._id}/>))}
         </section>
       </> : <>
-        <Countdown/>
+        <Countdown
+  feastDate={feastSettings.feastDate}
+  announcementActive={feastSettings.announcement?.isActive}
+/>
         <Stats summary={summary}/>
         {(view==="home" || view==="friends") && <section className="friends-section">
           <div className="section-title"><Users/><h2>{view==="friends"?"All Friends":"Our Friends"}</h2><span className="count-pill">Total: {summary.totalFriends}</span></div>
